@@ -387,7 +387,10 @@ $("loadBtn").onclick=async()=>{
     const wantBas=$("basmala").checked&&s!==9&&!(s===1&&f===1);
     let inFile=false;
     if(MY.src==="mine"){if(f===1&&s!==1&&s!==9&&$("recHasBas").checked){inFile=true;segs.push({start:0,end:0,text:BASMALA,num:0});}}
-    const pre=wantBas&&!inFile;
+    let pre=wantBas&&!inFile;
+    // Al-Fatiha: ayah 1 is the basmala itself, so play the sheikh's basmala clip as ayah 1
+    let fatihaFirst=false;
+    if(MY.src!=="mine"&&s===1&&f===1&&$("basmala").checked){fatihaFirst=true;pre=true;}
     for(let a=f;a<=t;a++){const x=byAyah[a];segs.push({start:x.start_time,end:x.end_time,text:txt[a-1],num:a});}
     let buf;
     if(MY.src==="mine"){
@@ -396,11 +399,14 @@ $("loadBtn").onclick=async()=>{
       segs.forEach((x,k)=>{x.start=Math.round(MY.segs[k][0]*1000);x.end=Math.round(MY.segs[k][1]*1000);});
       buf=MY.url;
     }else buf=await fetchAudio(s);
-    const t0=segs[0].start;let B=0;
+    let preSeg=null;
+    if(fatihaFirst){preSeg=segs.shift();}
+    const t0=segs.length?segs[0].start:0;let B=0;
     if(pre){st.basUrl=st.basUrl||URL.createObjectURL(await (await fetch("audio/basmala.webm")).blob());B=BAS_DUR;}
     segs.forEach(x=>{x.t0=(x.start-t0)/1000+B;x.t1=(x.end-t0)/1000+B;});
-    if(pre)segs.unshift({start:0,end:0,t0:0,t1:B,text:BASMALA,num:0});
-    st.pre=pre;st.B=B;st.mainOff=t0/1000;
+    if(pre)segs.unshift({start:0,end:0,t0:0,t1:B,text:preSeg?preSeg.text:BASMALA,num:preSeg?1:0});
+    st.onlyPre=pre&&segs.length===1;
+    st.pre=pre;st.B=B;st.mainOff=t0/1000;if(st.onlyPre)st.dur=B+0.6;
     st.segs=segs;st.buf=buf;st.s=s;st.f=f;st.t=t;st.dur=segs[segs.length-1].t1+0.6;
     if($("showTafsir").checked)await loadCaption(s);
     await loadFonts();layoutAll();prog(1);draw(0.5);
@@ -567,7 +573,7 @@ function run(dest,toSpeakers){
     const fail=()=>{status("ما قدرت أشغّل الصوت.",true);finish();};
     el.addEventListener("loadedmetadata",()=>{el.currentTime=off;},{once:true});
     el.addEventListener("seeked",()=>{
-      if(pre){bel.onended=()=>{phase=1;el.play().catch(fail);};bel.play().then(tick).catch(fail);}
+      if(pre){bel.onended=()=>{if(st.onlyPre){finish();return;}phase=1;el.play().catch(fail);};bel.play().then(tick).catch(fail);}
       else el.play().then(tick).catch(fail);},{once:true});
     el.addEventListener("error",fail,{once:true});
     el.load();
